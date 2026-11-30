@@ -1,0 +1,77 @@
+# [목적] 윈도우 서버에서 테스트 → BLUEDA.exe 빌드 → exe 자동 점검(스모크) → 결과 파일 올리기
+# 언제: 버전 태그(v*)를 올릴 때, 또는 GitHub 저장소 Actions 탭에서 'Run workflow'를 누를 때만 (커밋마다 돌지 않음)
+# 결과: Actions 실행 화면 아래 Artifacts
+#   - BLUEDA-windows : exe 폴더 zip (풀어서 BLUEDA.exe 실행)
+#   - smoke-result   : smoke.json(창 위치·버튼·글꼴·분석 결과), screen.png(제목 표시줄 포함 화면), window.png
+#   - test-report    : 윈도우에서 돌린 자동 테스트 결과
+# 실습 데이터(ai4i2020.csv, superstore.csv)는 쓰지 않습니다. 점검은 가상 데이터로만 합니다.
+
+name: Windows exe
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"            # 한글 출력이 cp949로 깨지지 않게
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 설치
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[gui,dev]" pyinstaller
+
+      - name: 자동 테스트 (윈도우)
+        id: tests
+        continue-on-error: true    # 실패해도 exe는 만들어서 함께 확인 (결과는 test-report와 실행 요약에 남음)
+        env:
+          QT_QPA_PLATFORM: offscreen
+          BLUEDA_FUZZ_TRIALS: "25"
+        run: pytest -q -p no:cacheprovider --junitxml=test-report.xml
+
+      - name: exe 빌드
+        shell: pwsh
+        run: packaging/build_windows.ps1
+
+      - name: exe 자동 점검 (스모크)
+        id: smoke
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\BLUEDA\BLUEDA.exe -ArgumentList "--smoke", "smoke_out" -PassThru -Wait
+          Get-Content smoke_out\smoke.json -Encoding UTF8
+          if ($p.ExitCode -ne 0) { throw "스모크 점검 실패 (종료 코드 $($p.ExitCode))" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BLUEDA-windows
+          path: dist/BLUEDA-windows.zip
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-result
+          path: smoke_out/
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report
+          path: test-report.xml
+
+      - name: 결과 판정
+        if: steps.tests.outcome == 'failure' || steps.smoke.outcome == 'failure'
+        run: |
+          echo "자동 테스트: ${{ steps.tests.outcome }} / exe 점검: ${{ steps.smoke.outcome }}"
+          exit 1

@@ -317,3 +317,30 @@ def test_known_commands_without_data_explain_why(qtbot, tmp_path):
     for c, expect in [("show", "아직 실행한 분석이 없습니다"), ("rows", "파일을 열고"), ("dates", "파일을 열고")]:
         w._command(c)
         assert any(expect in l for l in last_lines(w, 2)), (c, last_lines(w, 2))
+
+
+# ── v0.5.5: 처음 창 크기를 화면에 맞춤 (노트북에서 오른쪽 위 버튼이 잘리던 문제) ──
+@pytest.mark.parametrize("area,expect", [
+    ((2560, 1400), (1440, 900)),     # 큰 모니터: 예전과 같은 크기
+    ((1920, 1040), (1440, 900)),     # 1920×1080 배율 100%
+    ((1536, 824), (1382, 741)),      # 1920×1080 배율 125%
+    ((1280, 680), (1152, 612)),      # 1920×1080 배율 150%
+    ((1366, 728), (1229, 655)),      # 1366×768 노트북
+])
+def test_fit_window_sizes(area, expect):
+    assert A.fit_window(*area) == expect
+    assert expect[0] <= area[0] and expect[1] <= area[1]
+
+
+def test_main_window_opens_inside_screen_with_title_buttons(qtbot, tmp_path):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QGuiApplication
+    w = A.MainWindow(settings_path=str(tmp_path / "s4" / "settings.json"))
+    qtbot.addWidget(w)
+    f = w.windowFlags()
+    assert f & Qt.WindowMinimizeButtonHint and f & Qt.WindowMaximizeButtonHint and f & Qt.WindowCloseButtonHint
+    assert not f & Qt.FramelessWindowHint                      # 윈도우 기본 제목 표시줄 사용
+    area = QGuiApplication.primaryScreen().availableGeometry()
+    g = w.geometry()
+    assert g.width() <= max(area.width(), w.minimumSizeHint().width())
+    assert g.left() >= area.left() and g.top() >= area.top()

@@ -18,12 +18,13 @@ import os
 import sys
 
 from PySide6.QtCore import QTimer
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QMainWindow, QMenu, QMessageBox, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from .. import charts
+from ..limits import WINDOW_MAX_SIZE, WINDOW_SCREEN_RATIO
 from ..settings import load_settings, save_settings
 from . import theme
 from .pages import MainPage, StartPage
@@ -39,6 +40,15 @@ from .window.issues import IssuesMixin
 from .window.loading import LoadingMixin
 
 __all__ = ["MainWindow", "SettingsDialog", "ColumnChooser", "HELP", "ALL_COLUMN_METHODS", "main"]
+
+
+def fit_window(area_w, area_h, max_size=WINDOW_MAX_SIZE, ratio=WINDOW_SCREEN_RATIO):
+    """쓸 수 있는 화면 크기(작업 표시줄 제외)를 받아 처음 창 크기 (너비, 높이)를 돌려준다.
+
+    예전에는 항상 1440×900으로 열어서, 노트북(1920×1080, 배율 150% → 약 1280×680)에서는
+    창이 화면보다 커지고 오른쪽 위 최소화·최대화·닫기 버튼이 화면 밖으로 잘릴 수 있었다 (v0.5.5).
+    """
+    return (min(max_size[0], int(area_w * ratio)), min(max_size[1], int(area_h * ratio)))
 
 
 class MainWindow(HistoryMixin, LoadingMixin, IssuesMixin, DatesMixin, AnalysisMixin, CommandsMixin, QMainWindow):
@@ -77,7 +87,7 @@ class MainWindow(HistoryMixin, LoadingMixin, IssuesMixin, DatesMixin, AnalysisMi
         self.worker = None  # 읽기·분석 작업 스레드 (동시에 하나만, 실행 중 참조를 놓치면 강제 종료)
         self.load_started = 0.0  # 읽기 시작 시각 (남은 시간 추정용)
         self.setWindowTitle("BLUEDA")
-        self.resize(1440, 900)
+        self._fit_to_screen()
 
         root = QWidget()
         root.setObjectName("Root")
@@ -117,6 +127,17 @@ class MainWindow(HistoryMixin, LoadingMixin, IssuesMixin, DatesMixin, AnalysisMi
         main = self.worker if (self.worker is not None and self.worker.isRunning()) else None
         bg = [w for w in getattr(self, "_bg_workers", []) if w.isRunning()]
         return main, bg
+
+    def _fit_to_screen(self):
+        """처음 창 크기를 화면에 맞추고 가운데에 놓는다 (fit_window 참고)."""
+        screen = QGuiApplication.primaryScreen()
+        if screen is None:                                  # 화면 정보가 없으면 예전 크기
+            self.resize(*WINDOW_MAX_SIZE)
+            return
+        area = screen.availableGeometry()
+        w, h = fit_window(area.width(), area.height())
+        self.resize(w, h)
+        self.move(area.x() + (area.width() - w) // 2, area.y() + (area.height() - h) // 2)
 
     def closeEvent(self, event):
         """작업 중에 창을 닫아도 멈추거나 강제 종료되지 않게 합니다.
@@ -253,6 +274,14 @@ def main(argv=None):
     f.setFamilies(theme.FONT_FAMILIES)
     f.setPointSize(10)
     app.setFont(f)
+    argv = list(argv if argv is not None else sys.argv)
+    smoke_dir = argv[argv.index("--smoke") + 1] if "--smoke" in argv[:-1] else None   # exe 자동 점검 (gui/smoke.py)
+    if smoke_dir:
+        import tempfile
+        win = MainWindow(settings_path=os.path.join(tempfile.mkdtemp(), "settings.json"))   # 사용자 설정·히스토리를 건드리지 않음
+        win.show()
+        from .smoke import run_smoke
+        return run_smoke(app, win, smoke_dir)
     win = MainWindow()
     win.show()
     return app.exec()
