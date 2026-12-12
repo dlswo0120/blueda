@@ -120,6 +120,7 @@ class LoadingMixin:
         spent = time.time() - self.load_started
         self.load_detail = f"{spent:,.1f}초 · {info.detail}" if info.detail else f"{spent:,.1f}초"
         self.start.show_loaded(df, kinds, "읽기 완료 · " + self.load_detail)
+        self.refresh_issues()          # 시작 화면에서도 [!] 이슈 버튼이 보이도록 읽기가 끝나면 바로 점검 (v0.5.6)
         recent = [path] + [p for p in self.ui.get("recent_files", []) if p != path]
         self.ui["recent_files"] = recent[:10]
         self._save_settings()
@@ -148,5 +149,6 @@ class LoadingMixin:
         self.stack.setCurrentWidget(m)
         self.choose_method("describe")
         self.offer_date_conversion()
-        self.refresh_issues()
+        if not getattr(self, "issues", None) and not self._issue_running():
+            self.refresh_issues()      # 읽을 때 시작한 점검이 없거나 실패했을 때만 다시 (같은 데이터를 두 번 점검하지 않음)
 

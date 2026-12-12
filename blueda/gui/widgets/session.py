@@ -1,7 +1,7 @@
 """아래쪽 결과 세션(SessionPanel): 결과 줄, 히스토리 탭, 명령 입력칸"""
 
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QStackedWidget, QVBoxLayout,
@@ -65,6 +65,10 @@ class SessionPanel(QFrame):
         self.history.setToolTip("기록을 누르면 그때의 조건과 분석 설정으로 되돌립니다 (실행은 직접)")
         self.history.itemClicked.connect(lambda it: self.historyClicked.emit(it.data(Qt.UserRole))
                                          if it.data(Qt.UserRole) is not None else None)
+        for lst in (self.list, self.history):
+            # 긴 결과 문장이 오른쪽에서 잘리지 않게: 가로 스크롤을 끄고, 폭이 바뀌면 줄 높이를 다시 계산 (v0.5.6)
+            lst.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            lst.viewport().installEventFilter(self)
         self.pages.addWidget(self.list)
         self.pages.addWidget(self.history)
         lay.addWidget(self.pages, 1)
@@ -93,11 +97,12 @@ class SessionPanel(QFrame):
             f"<span style='color:{theme.CONSOLE_TEXT}'>{html.escape(text)}</span>")
         line.setFont(self.list.font())
         line.setTextFormat(Qt.RichText)
+        line.setWordWrap(True)                                # 폭을 넘으면 아래 줄로 이어서 표시
         line.setAttribute(Qt.WA_TransparentForMouseEvents)   # 클릭은 목록 줄이 받도록
         it = QListWidgetItem()
         it.setData(Qt.UserRole, result_index)
         it.setToolTip(text)
-        it.setSizeHint(QSize(10, line.sizeHint().height() + 4))
+        it.setSizeHint(self._line_size(self.list, line))
         self.list.addItem(it)
         self.list.setItemWidget(it, line)
         self.list.scrollToBottom()
@@ -128,15 +133,39 @@ class SessionPanel(QFrame):
                 f"<span style='color:{theme.CONSOLE_TEXT}'>{html.escape(text)}</span>")
             line.setFont(self.history.font())
             line.setTextFormat(Qt.RichText)
+            line.setWordWrap(True)
             line.setAttribute(Qt.WA_TransparentForMouseEvents)
             it = QListWidgetItem()
             it.setData(Qt.UserRole, idx)
             it.setToolTip(text)
-            it.setSizeHint(QSize(10, line.sizeHint().height() + 4))
+            it.setSizeHint(self._line_size(self.history, line))
             self.history.addItem(it)
             self.history.setItemWidget(it, line)
         self.history.scrollToBottom()
         self.history_info.setText(info)
+
+    @staticmethod
+    def _line_size(lst, line):
+        """목록 폭에 맞춰 줄바꿈했을 때의 높이. 아직 화면에 안 그려져 폭이 작으면 한 줄 높이로."""
+        width = lst.viewport().width() - 8
+        h = line.heightForWidth(width) if width > 100 else -1
+        return QSize(10, (h if h > 0 else line.sizeHint().height()) + 4)
+
+    def _relayout(self, lst):
+        """창 크기가 바뀌면 모든 줄의 높이를 새 폭에 맞게 다시 계산."""
+        for i in range(lst.count()):
+            it = lst.item(i)
+            w = lst.itemWidget(it)
+            if w is not None:
+                it.setSizeHint(self._line_size(lst, w))
+
+    def eventFilter(self, obj, ev):
+        """목록 영역의 크기가 바뀌면 줄 높이를 다시 계산 (그려진 직후 한 번)."""
+        if ev.type() == QEvent.Resize:
+            for lst in (self.list, self.history):
+                if obj is lst.viewport():
+                    QTimer.singleShot(0, lambda l=lst: self._relayout(l))
+        return super().eventFilter(obj, ev)
 
     def _click(self, it):
         """결과 줄을 누르면 resultClicked 신호를 보냅니다 (결과가 없는 INFO 줄은 무시)."""

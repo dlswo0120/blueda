@@ -344,3 +344,37 @@ def test_main_window_opens_inside_screen_with_title_buttons(qtbot, tmp_path):
     g = w.geometry()
     assert g.width() <= max(area.width(), w.minimumSizeHint().width())
     assert g.left() >= area.left() and g.top() >= area.top()
+
+
+# ── v0.5.6: 개인 PC 테스트(2026-12-12)에서 나온 문제 ──
+def test_issue_button_visible_on_start_screen(qtbot, tmp_path, csv_path):
+    """C3: 파일을 읽으면 '분석 시작' 전에도 [!] 이슈 버튼이 보이고, 바로 가기를 누르면 분석 화면으로 넘어간다"""
+    w = A.MainWindow(settings_path=str(tmp_path / "s5" / "settings.json"))
+    qtbot.addWidget(w)
+    w.show()
+    w.open_file(csv_path)
+    qtbot.waitUntil(lambda: w.df is not None and w.start.start_btn.isEnabled(), timeout=30000)
+    qtbot.waitUntil(lambda: bool(w.issues), timeout=30000)
+    assert w.stack.currentWidget() is not w.main and w.issue_btn.isVisible()
+    w._issue_action("check")                            # 시작 화면에서 '점검 보기'
+    if getattr(w, "date_dialog", None) is not None:
+        w.date_dialog.reject()
+    qtbot.waitUntil(lambda: bool(w.bd is not None and w.bd.results and w.bd.results[-1].name == "전처리 점검"), timeout=30000)
+    assert w.stack.currentWidget() is w.main
+
+
+def test_long_session_line_wraps(qtbot):
+    """D4: 결과 세션의 긴 문장은 잘리지 않고 아래 줄로 이어지며, 창을 넓히면 줄 수가 줄어든다"""
+    from blueda.gui.widgets.session import SessionPanel
+    p = SessionPanel()
+    qtbot.addWidget(p)
+    p.resize(500, 300)
+    p.show()
+    short = p.add("SUCCESS", "짧은 문장", "10:00")
+    long = p.add("SUCCESS", "그룹 간 평균 차이가 통계적으로 유의합니다. " * 8, "10:01")
+    qtbot.wait(50)
+    narrow = long.sizeHint().height()
+    assert narrow > short.sizeHint().height() * 2
+    p.resize(1400, 300)
+    qtbot.waitUntil(lambda: long.sizeHint().height() < narrow, timeout=3000)
+    assert p.list.horizontalScrollBarPolicy() == Qt.ScrollBarAlwaysOff

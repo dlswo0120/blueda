@@ -37,6 +37,11 @@ class IssuesMixin:
         self.issue_worker = w
         w.start()
 
+    def _issue_running(self):
+        """지금 이슈 점검 스레드가 돌고 있는지."""
+        w = getattr(self, "issue_worker", None)
+        return w is not None and w.isRunning()
+
     def _invalidate_issues(self):
         """새 파일을 열면 이슈 버튼을 지우고, 아직 도는 이전 파일 점검의 결과는 도착해도 버리게 합니다."""
         self._issue_gen = getattr(self, "_issue_gen", 0) + 1
@@ -88,7 +93,14 @@ class IssuesMixin:
         pop.show_below(self.issue_btn)
 
     def _issue_action(self, action):
-        """바로 가기: 'dates'면 날짜 변환 창, 아니면 전처리 점검을 실행해 결과를 보여줍니다."""
+        """바로 가기: 'dates'면 날짜 변환 창, 아니면 전처리 점검을 실행해 결과를 보여줍니다.
+
+        시작 화면에서 누르면 먼저 분석 화면을 엽니다 (분석 시작이 날짜 변환 제안까지 띄우므로 'dates'는 거기서 끝).
+        """
+        if self.stack.currentWidget() is not self.main:
+            self.start_analysis()
+            if action == "dates":
+                return
         if action == "dates":
             self.offer_date_conversion(announce_none=True)
         else:

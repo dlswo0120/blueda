@@ -65,10 +65,11 @@ jobs:
           if (Test-Path smoke_out\smoke.json) { Get-Content smoke_out\smoke.json -Encoding UTF8 }
           if ($p.ExitCode -ne 0) { throw "스모크 점검 실패 (종료 코드 $($p.ExitCode))" }
 
+      # 폴더를 그대로 올림: GitHub가 내려받을 때 한 번 zip으로 묶으므로, zip을 올리면 zip 안에 zip이 생김 (v0.5.6)
       - uses: actions/upload-artifact@v4
         with:
           name: BLUEDA-windows
-          path: dist/BLUEDA-windows.zip
+          path: dist/BLUEDA/
           retention-days: 30
 
       - uses: actions/upload-artifact@v4
