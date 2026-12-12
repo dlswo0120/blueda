@@ -87,14 +87,23 @@ class CommandsMixin:
                 self.log("FAIL", f"Excel 저장 실패: {e}")
 
     def export_csv(self):
-        """결과 표를 CSV들로 저장 (폴더를 고름)."""
+        """지금 화면에 보이는 결과의 표만 CSV로 저장합니다 (폴더를 고름).
+
+        예전에는 세션의 모든 결과 표를 저장해 파일이 11개씩 생겼습니다 (2026-12-12 개인 PC 테스트). 전체가 필요하면 Excel 내보내기를 씁니다.
+        """
         if not self._need_results():
+            return
+        shown = [r for r in getattr(self.main.tabs, "shown", []) if r.tables]
+        if not shown:
+            self.log("INFO", "지금 보이는 결과에는 표가 없습니다. 표가 있는 결과를 고른 뒤 내보내세요. (전체는 Excel 내보내기)")
             return
         d = QFileDialog.getExistingDirectory(self, "CSV를 저장할 폴더")
         if d:
-            paths = self.bd.export_csv(d)
-            self.log("SUCCESS", f"CSV {len(paths)}개 저장  {d}")
-            self.record("export", f"CSV {len(paths)}개 저장")
+            from ...export import to_csv
+            paths = to_csv(shown, d)
+            names = ", ".join(dict.fromkeys(r.name for r in shown))
+            self.log("SUCCESS", f"CSV {len(paths)}개 저장 ({names})  {d}")
+            self.record("export", f"CSV {len(paths)}개 저장 · {names}")
 
     def save_logs(self):
         """분석 로그(.md·.py·.json)를 로그 폴더에 저장합니다."""

@@ -86,6 +86,7 @@ class ResultTabs(QTabWidget):
         super().__init__()
         self.setDocumentMode(True)
         self.setup_code = ""     # 파일 불러오기·날짜 변환 코드 (메인 창이 채움). 코드 탭 맨 앞에 붙음
+        self.shown = []          # 지금 화면에 보이는 결과들 (CSV 내보내기는 이것만 저장)
         # 차트
         self.chart_scroll = QScrollArea()
         self.chart_scroll.setObjectName("ResultScroll")
@@ -177,6 +178,7 @@ class ResultTabs(QTabWidget):
         for c in self._canvases:
             c.deleteLater()
         self._canvases = []
+        self.shown = list(results)
         many = len(results) > 1
         # ---- 차트 탭: 결과마다 제목 · 해석 문장 · 핵심 지표 · 그림 · 주의사항 ----
         page, lay = self._page()

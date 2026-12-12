@@ -409,3 +409,18 @@ def test_chip_remove_button_is_red(qtbot, win):
     assert 'kind="chip_x"' in theme.stylesheet(False)
     for c in chips:
         assert c.x.property("kind") == "chip_x"
+
+
+def test_csv_export_only_shown_result(qtbot, win, tmp_path, monkeypatch):
+    """F1: CSV 내보내기는 지금 보이는 결과의 표만 저장 (예전: 세션 전체 표 → 11개)"""
+    win.choose_method("describe")
+    run_and_wait(qtbot, win)                             # 요약 통계 (수치형·범주형)
+    win.choose_method("check")
+    run_and_wait(qtbot, win)                             # 전처리 점검 (지금 보이는 결과)
+    out = tmp_path / "csv_only"
+    out.mkdir()
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *a, **k: str(out)))
+    win.export_csv()
+    shown_tables = sum(len(r.tables) for r in win.main.tabs.shown)
+    files = os.listdir(out)
+    assert len(files) == shown_tables and all(f.startswith("전처리 점검") for f in files), files
