@@ -136,6 +136,7 @@ class LoadingMixin:
         self.bd = Blueda(self.df, config=self.cfg, data_path=self.info.path)
         self.bd.file_info = self.info
         self.bd.log.log("데이터 불러오기", self.load_code, f"{self.df.shape}", self.info.summary())
+        self.main.tabs.setup_code = self.load_code or ""      # 코드 탭 맨 앞: 원본 불러오기 (새 파일이면 새로 채움)
         self.record("file", f"{self._file_name()} 열기 · {self.df.shape[1]}열", len(self.df))
         m = self.main
         default = [c for c, k in self.kinds.items() if k in ("수치형", "범주형")]

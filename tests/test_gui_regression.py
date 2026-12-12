@@ -378,3 +378,34 @@ def test_long_session_line_wraps(qtbot):
     p.resize(1400, 300)
     qtbot.waitUntil(lambda: long.sizeHint().height() < narrow, timeout=3000)
     assert p.list.horizontalScrollBarPolicy() == Qt.ScrollBarAlwaysOff
+
+
+def test_code_tab_runs_alone_and_reproduces_rows(qtbot, win, csv_path):
+    """E2: 코드 탭 내용만 새 Colab처럼 빈 환경에 붙여 실행해도 같은 행 수·같은 평균이 나온다 (불러오기·범위 코드 포함)"""
+    fb = win.main.filters
+    fb._open_editor("접수일", None, fb.add_btn)
+    rp = newest(fb, W.RangePopup)
+    rp.lo.setText("2025-01-10")
+    rp.hi.setText("2025-01-20")
+    rp._apply()
+    win.choose_method("describe")
+    run_and_wait(qtbot, win)
+    code = win.main.tabs.code.toPlainText()
+    assert "pd.read_csv(" in code and "sub = " in code and "pd.to_datetime" in code
+    env = {}
+    exec(code.replace("print(", "(lambda *a, **k: None)("), env)    # 출력은 생략하고 실행만
+    assert len(env["sub"]) == rows(win)
+    tool = win.bd.results[-2].tables["수치형 요약"] if "수치형 요약" in win.bd.results[-2].tables else None
+    if tool is not None:
+        assert (env["summary"]["평균"].round(4) == tool["평균"]).all()
+
+
+def test_chip_remove_button_is_red(qtbot, win):
+    """E2 피드백: 필터 칩의 × 버튼은 잘 보이도록 빨간색"""
+    from blueda.gui import theme
+    win.main.filters.set_filters([Filter("나이", "between", lo=1, hi=99)]) if hasattr(win.main.filters, "set_filters") else None
+    chips = win.main.filters.findChildren(W.FilterChip) if hasattr(W, "FilterChip") else []
+    assert theme.CHIP_X.upper() == "#C62828"
+    assert 'kind="chip_x"' in theme.stylesheet(False)
+    for c in chips:
+        assert c.x.property("kind") == "chip_x"

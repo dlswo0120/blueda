@@ -223,7 +223,7 @@ class Chip(QFrame):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
         self.btn = button(text + "  ▾", "chip")
-        self.x = button("×", "ghost")
+        self.x = button("×", "chip_x")      # 빨간색 (theme.CHIP_X)
         self.x.setFixedWidth(22)
         self.x.setToolTip("조건 지우기")
         lay.addWidget(self.btn)

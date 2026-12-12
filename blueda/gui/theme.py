@@ -24,6 +24,7 @@ DISABLED = "#C5CDD8"
 CONSOLE_BG = "#14181F"
 CONSOLE_TEXT = "#C9D1DC"
 CONSOLE_TIME = "#6B7685"
+CHIP_X = "#C62828"   # 필터 칩 × (지우기) 버튼: 회색이 잘 안 보인다는 피드백으로 빨간색 (흰 배경 대비 약 5.6:1)
 STATUS_COLORS = {"SUCCESS": "#7FC8A0", "FAIL": "#E59B9B", "UNSUPPORTED": "#D9B96A", "INFO": "#8FB4EE", "RUN": "#9AA4B2"}
 
 FONT_FAMILIES = ["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "NanumGothic"]
@@ -69,6 +70,8 @@ def stylesheet(dark=False):
     QPushButton[kind="link"] {{ background: transparent; border: none; color: {ACCENT}; padding: 0 6px; font-size: 12px; }}
     QPushButton[kind="ghost"] {{ background: transparent; border: none; color: {SUB}; padding: 0 8px; font-size: 12px; }}
     QPushButton[kind="ghost"]:checked {{ color: {TEXT}; font-weight: 700; }}
+    QPushButton[kind="chip_x"] {{ background: transparent; border: none; color: {CHIP_X}; padding: 0 4px; font-size: 16px; font-weight: 700; }}
+    QPushButton[kind="chip_x"]:hover {{ background: #FBE9E9; border-radius: 4px; }}
     QPushButton[kind="dashed"] {{ border: 1px dashed {LINE3}; color: {TEXT2}; }}
     QPushButton[kind="chip"] {{ border: 1px solid #C9D0DA; text-align: left; padding: 0 8px 0 10px; }}
     QPushButton[kind="seg"] {{ background: transparent; border: none; border-radius: 4px; color: {SUB}; min-height: 26px; }}

@@ -77,6 +77,7 @@ class AnalysisResult:
     figures: dict = field(default_factory=dict)   # 차트 탭: 이름 → 그림 (세션에 쌓일 때 ChartImage(PNG)로 바뀜)
     notes: list = field(default_factory=list)     # 해석 주의사항
     code: str = ""                                # 실행에 쓴 코드 (로그용)
+    scope_code: str = ""                          # 이 결과를 낼 때 쓴 분석 범위 코드 (sub = ...). 코드 탭에서 함께 보여 줌
     created_at: str = field(default_factory=lambda: datetime.now().strftime("%H:%M:%S"))
 
     @property

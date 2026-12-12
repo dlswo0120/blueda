@@ -85,6 +85,7 @@ class ResultTabs(QTabWidget):
         """네 탭을 만들고 빈 상태를 보여줍니다."""
         super().__init__()
         self.setDocumentMode(True)
+        self.setup_code = ""     # 파일 불러오기·날짜 변환 코드 (메인 창이 채움). 코드 탭 맨 앞에 붙음
         # 차트
         self.chart_scroll = QScrollArea()
         self.chart_scroll.setObjectName("ResultScroll")
@@ -243,8 +244,28 @@ class ResultTabs(QTabWidget):
             ml.addWidget(view)
         ml.addStretch(1)
         self._set_page(self.metric_scroll, mp)
-        codes = [f"# ===== {r.name} =====\n{r.code}" if many else r.code for r in results if r.code]
-        self.code.setPlainText("\n\n".join(codes) or "# 이 결과에는 실행 코드가 없습니다.")
+        self.code.setPlainText(self.full_code(results))
+
+    def full_code(self, results):
+        """코드 탭 내용: 이것만 Colab에 붙여 넣어도 같은 결과가 나오도록 불러오기·날짜 변환·범위·분석 코드를 순서대로 잇습니다 (v0.5.6).
+
+        예전에는 분석 코드만 보여 줘서 sub가 없다는 오류가 났습니다. 범위 코드가 결과마다 같으면 한 번만 넣습니다.
+        """
+        with_code = [r for r in results if r.code]
+        if not with_code:
+            return "# 이 결과에는 실행 코드가 없습니다."
+        parts = ["import numpy as np\nimport pandas as pd"]
+        if self.setup_code:
+            parts.append(f"# ===== 데이터 준비 =====\n{self.setup_code}")
+        scopes = {r.scope_code for r in with_code if r.scope_code}
+        if len(scopes) == 1:
+            parts.append(f"# ===== 분석 범위 =====\n{scopes.pop()}")
+        for r in with_code:
+            body = r.code
+            if len(scopes) > 1 and r.scope_code:              # 결과마다 범위가 다르면 각자 앞에
+                body = f"{r.scope_code}\n{body}"
+            parts.append(f"# ===== {r.name} =====\n{body}")
+        return "\n\n".join(parts)
 
     def _save_csv(self, df, name):
         """표 하나를 CSV로 저장하는 창을 엽니다."""

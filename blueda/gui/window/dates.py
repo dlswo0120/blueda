@@ -58,6 +58,8 @@ class DatesMixin:
         self._log_result(r, len(self.bd.results) - 1)
         self.main.tabs.show_result(r)
         if r.status == "SUCCESS":
+            if r.code:                                    # 코드 탭에서도 날짜 변환이 재현되게 준비 코드에 이어 붙임
+                self.main.tabs.setup_code = f"{self.main.tabs.setup_code}\n\n{r.code}".strip()
             for c in chosen:
                 self.kinds[c] = "날짜"
             # set_data를 쓰면 사용자가 걸어 둔 필터가 지워지므로, 데이터만 갱신하는 update_data 사용

@@ -97,6 +97,7 @@ print(df.head())                                    # 앞 5행 미리보기'''
         """결과를 세션에 쌓고, 결과 줄을 출력하고, 코드를 로그에 남깁니다."""
         if result.figures:
             result.figures = to_images(result.figures)   # 그림 객체 대신 PNG로 보관 (메모리 누적 방지)
+        result.scope_code = scope_code
         self.results.append(result)
         print(result.session_line())
         if result.code:
